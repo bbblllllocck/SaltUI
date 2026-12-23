@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2024 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,6 +20,7 @@
 package com.moriafly.salt.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -28,19 +29,24 @@ import androidx.compose.ui.semantics.semantics
 
 /**
  * A component marked as a Container that prevents touch events from being passed down.
+ *
+ * @param modifier The modifier to be applied to the layout.
+ * @param propagateMinConstraints Whether the incoming min constraints should be passed to content.
+ * @param content The content of the [Surface].
  */
 @Composable
 fun Surface(
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    propagateMinConstraints: Boolean = true,
+    content: @Composable BoxScope.() -> Unit
 ) {
     Box(
         modifier = modifier
-            .semantics(mergeDescendants = false) {
+            .semantics {
                 isTraversalGroup = true
             }
-            .pointerInput(Unit) { },
-        propagateMinConstraints = true
+            .pointerInput(Unit) {},
+        propagateMinConstraints = propagateMinConstraints
     ) {
         content()
     }

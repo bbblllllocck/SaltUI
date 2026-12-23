@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2025 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,9 +18,3 @@
 package com.moriafly.salt.core.os
 
 actual fun os(): OS = OS.IOS
-
-internal actual fun androidVersionSdk(): Int = throw UnsupportedOperationException()
-
-internal actual fun windowsBuild(): Int = throw UnsupportedOperationException()
-
-internal actual fun macOSVersion(): String = throw UnsupportedOperationException()

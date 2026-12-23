@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2025 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,10 +19,16 @@ package com.moriafly.salt.core.os
 
 import android.os.Build
 
-internal actual fun os() = OS.Android
-
-internal actual fun androidVersionSdk(): Int = Build.VERSION.SDK_INT
-
-internal actual fun windowsBuild(): Int = throw UnsupportedOperationException()
-
-internal actual fun macOSVersion(): String = throw UnsupportedOperationException()
+internal actual fun os(): OS {
+    val versionSdk = Build.VERSION.SDK_INT
+    val versionSdkMinor =
+        if (versionSdk >= Build.VERSION_CODES.BAKLAVA) {
+            Build.getMinorSdkVersion(Build.VERSION.SDK_INT_FULL)
+        } else {
+            0
+        }
+    return OS.Android(
+        versionSdk = versionSdk,
+        versionSdkMinor = versionSdkMinor
+    )
+}

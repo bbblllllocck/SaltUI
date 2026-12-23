@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2024 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -27,22 +27,27 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.ExperimentalExtendedContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 
 /**
  * Conditionally applies additional [Modifier].
  *
- * TODO: [Contract to specify that a function parameter is always true inside lambda](https://youtrack.jetbrains.com/issue/KT-32993)
- *
  * @param condition The boolean condition.
  * @param block The block to apply if the condition is true.
  * @return The modified [Modifier] or the original one.
  */
-@OptIn(ExperimentalContracts::class)
+@OptIn(ExperimentalContracts::class, ExperimentalExtendedContracts::class)
 inline fun Modifier.thenIf(condition: Boolean, block: Modifier.() -> Modifier): Modifier {
     contract {
+        // Declares that the lambda runs at most once
         callsInPlace(block, InvocationKind.AT_MOST_ONCE)
+        // Declares that the condition is assumed to be true inside the lambda
+        // See:
+        // - https://kotlinlang.org/docs/whatsnew2220.html#improved-kotlin-contracts
+        // - [Contract to specify that a function parameter is always true inside lambda](https://youtrack.jetbrains.com/issue/KT-32993)
+        condition holdsIn block
     }
     return if (condition) block() else this
 }
@@ -51,7 +56,7 @@ inline fun Modifier.thenIf(condition: Boolean, block: Modifier.() -> Modifier): 
  * Enabled alpha modifier.
  */
 @Stable
-internal fun Modifier.enabledAlpha(enabled: Boolean): Modifier = if (enabled) this else alpha(0.5f)
+fun Modifier.enabledAlpha(enabled: Boolean): Modifier = if (enabled) this else alpha(0.5f)
 
 /**
  * **Desktop Only**

@@ -1,41 +1,51 @@
-/**
- * Salt UI
+/*
+ * SaltUI
  * Copyright (C) 2025 Moriafly
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 package com.moriafly.salt.core.os
 
+import com.moriafly.salt.core.os.linux.LinuxDistributionInfo
+import com.moriafly.salt.core.os.macos.MacOSVersionInfo
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.WinNT
 
 actual fun os(): OS {
-    // Copy from org.jetbrains.skiko.hostOs
     val osName = System.getProperty("os.name")
     return when {
-        osName == "Mac OS X" -> OS.MacOS
-        osName.startsWith("Win") -> OS.Windows
-        "The Android Project" == System.getProperty("java.specification.vendor") -> OS.Android
-        osName == "Linux" -> OS.Linux
-        else -> throw Error("Unknown OS $osName")
+        // macOS product version and build via JNA
+        osName == "Mac OS X" -> {
+            OS.MacOS(
+                version = System.getProperty("os.version"),
+                build = MacOSVersionInfo.getBuildVersion()
+            )
+        }
+
+        osName.startsWith("Win") -> {
+            // https://learn.microsoft.com/en-us/windows-hardware/drivers/install/inf-manufacturer-section
+            val osVersionInfoEx = WinNT.OSVERSIONINFOEX()
+            Kernel32.INSTANCE.GetVersionEx(osVersionInfoEx)
+            OS.Windows(osVersionInfoEx.buildNumber)
+        }
+
+        osName == "Linux" -> {
+            OS.Linux(
+                version = System.getProperty("os.version"),
+                distro = LinuxDistributionInfo.getDistributionInfo()
+            )
+        }
+        else -> throw Error("Unknown Desktop OS $osName")
     }
 }
-
-internal actual fun androidVersionSdk(): Int = throw UnsupportedOperationException()
-
-internal actual fun windowsBuild(): Int {
-    val osVersionInfoEx = WinNT.OSVERSIONINFOEX()
-    Kernel32.INSTANCE.GetVersionEx(osVersionInfoEx)
-    return osVersionInfoEx.buildNumber
-}
-
-internal actual fun macOSVersion(): String = System.getProperty("os.version")

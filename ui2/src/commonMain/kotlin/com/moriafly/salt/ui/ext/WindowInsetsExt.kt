@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2024 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -54,8 +54,10 @@ fun Modifier.safeMainPadding() = windowInsetsPadding(WindowInsets.safeMain)
 
 @UnstableSaltUiApi
 @Composable
-fun Modifier.safeMainIgnoringVisibilityPadding()
-    = windowInsetsPadding(WindowInsets.safeMainIgnoringVisibility)
+fun Modifier.safeMainIgnoringVisibilityPadding() =
+    windowInsetsPadding(
+        WindowInsets.safeMainIgnoringVisibility
+    )
 
 @UnstableSaltUiApi
 @Composable

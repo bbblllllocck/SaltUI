@@ -1,16 +1,18 @@
-/**
- * Salt UI
+/*
+ * SaltUI
  * Copyright (C) 2023 Moriafly
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- * This library is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 @file:Suppress("unused")
@@ -28,42 +30,52 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * Build content interface title text, out of [RoundedColumn].
  */
 @Composable
-fun ItemOuterTitle(text: String) {
+fun ItemOuterTitle(
+    text: String,
+    modifier: Modifier = Modifier
+) {
     Text(
         text = text,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .semantics(true) { }
             .padding(
                 start = SaltTheme.dimens.padding * 2,
                 top = SaltTheme.dimens.padding * 0.5f + SaltTheme.dimens.subPadding,
                 end = SaltTheme.dimens.padding * 2,
-                bottom = (SaltTheme.dimens.subPadding - SaltTheme.dimens.padding * 0.5f).coerceAtLeast(
-                    0.dp
-                )
+                bottom = (SaltTheme.dimens.subPadding - SaltTheme.dimens.padding * 0.5f)
+                    .coerceAtLeast(0.dp)
             ),
         color = SaltTheme.colors.subText,
         style = SaltTheme.textStyles.sub
     )
 }
 
+/**
+ * A hint text component designed for use outside of a [RoundedColumn].
+ *
+ * Provides standard styling and spacing for external descriptive text.
+ */
 @Composable
-fun ItemOuterTip(text: String) {
+fun ItemOuterTip(
+    text: String,
+    modifier: Modifier = Modifier
+) {
     Text(
         text = text,
         modifier = Modifier
-            .outerPadding(),
+            .padding(
+                horizontal = SaltTheme.dimens.padding * 2f,
+                vertical = SaltTheme.dimens.padding * 0.5f
+            ),
         color = SaltTheme.colors.subText,
         style = SaltTheme.textStyles.sub
     )
@@ -76,10 +88,11 @@ fun ItemOuterTip(text: String) {
 @Composable
 fun ItemOuterLargeTitle(
     text: String,
-    sub: String
+    sub: String,
+    modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(
                 horizontal = SaltTheme.dimens.padding * 2,
@@ -90,9 +103,8 @@ fun ItemOuterLargeTitle(
     ) {
         Text(
             text = text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            style = SaltTheme.textStyles.largeTitle
         )
         Spacer(modifier = Modifier.height(SaltTheme.dimens.padding * 1.5f))
         Text(
@@ -150,6 +162,7 @@ fun ItemOuterEdit(
 /**
  * For Item Outer.
  */
+@Suppress("ktlint:compose:modifier-missing-check")
 @Composable
 fun ItemOuterTextButton(
     onClick: () -> Unit,
@@ -158,21 +171,32 @@ fun ItemOuterTextButton(
     textColor: Color = SaltTheme.colors.onHighlight,
     backgroundColor: Color = SaltTheme.colors.highlight
 ) {
-    TextButton(
+    BasicButton(
         onClick = onClick,
-        text = text,
         modifier = Modifier
             .fillMaxWidth()
             .outerPadding(),
         enabled = enabled,
-        textColor = textColor,
-        backgroundColor = backgroundColor
-    )
+        colors = ButtonColors(
+            containerColor = backgroundColor,
+            contentColor = textColor,
+            disabledContainerColor = backgroundColor.copy(alpha = 0.5f),
+            disabledContentColor = textColor.copy(alpha = 0.55f)
+        )
+    ) {
+        Text(
+            text = text,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            maxLines = 1
+        )
+    }
 }
 
 /**
  * Build vertical spacing [SaltDimens.padding] for the Item Outer.
  */
+@Suppress("ktlint:compose:modifier-missing-check")
 @Composable
 fun ItemOuterSpacer() {
     Spacer(
@@ -184,6 +208,7 @@ fun ItemOuterSpacer() {
 /**
  * Build half vertical spacing for the Item Outer.
  */
+@Suppress("ktlint:compose:modifier-missing-check")
 @Composable
 fun ItemOuterHalfSpacer() {
     Spacer(

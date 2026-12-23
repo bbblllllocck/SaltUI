@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2023 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,9 +26,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.core.os.OS
 
 /**
- * Dimens for Salt UI.
+ * Dimens for SaltUI.
  *
  *   ╭──────────────────────────────────────────────────╮
  *   │ ------------------[padding] * 0.5f               │
@@ -105,16 +106,102 @@ class SaltDimens(
         padding = padding,
         subPadding = subPadding
     )
+
+    /**
+     * Here, some hard-coded values defined in the SaltUI are included.
+     * In actual design and development, certain values (such as padding) do not require additional
+     * customization, which is also a common practice in most UI frameworks.
+     */
+    companion object {
+        internal val Item = when (OS.current) {
+            is OS.Android -> 56.dp
+            is OS.IOS -> 52.dp
+            else -> 32.dp
+        }
+
+        internal val ItemIcon = when (OS.current) {
+            is OS.Android -> 24.dp
+            is OS.IOS -> 22.dp
+            else -> 20.dp
+        }
+
+        @UnstableSaltUiApi
+        internal val RoundedColumnInListItemPadding = 3.dp
+
+        /**
+         * When using a [RoundedColumn] with the type [RoundedColumnType.InList], this parameter is
+         * used to add spacing at the beginning and end for visual compensation.
+         *
+         * ```kotlin
+         * LazyColumn(
+         *     contentPadding = PaddingValues(
+         *         vertical = RoundedColumnInListEdgePadding
+         *     )
+         * )
+         * ```
+         *
+         * ```kotlin
+         * Spacer(Modifier.height(RoundedColumnInListEdgePadding))
+         * ```
+         */
+        @UnstableSaltUiApi
+        val RoundedColumnInListEdgePadding = 5.dp
+
+        fun default(
+            item: Dp = Item,
+            itemIcon: Dp = ItemIcon,
+            padding: Dp = 16.dp,
+            subPadding: Dp = 12.dp
+        ): SaltDimens = SaltDimens(
+            item = item,
+            itemIcon = itemIcon,
+            // TODO Remove
+            corner = 12.dp,
+            // TODO Remove
+            dialogCorner = 20.dp,
+            padding = padding,
+            subPadding = subPadding
+        )
+
+        @Deprecated(
+            message = "Use overload without corner and dialogCorner",
+            replaceWith = ReplaceWith(
+                "SaltDimens.default(item, itemIcon, padding, subPadding)"
+            )
+        )
+        fun default(
+            item: Dp = Item,
+            itemIcon: Dp = ItemIcon,
+            corner: Dp = 12.dp,
+            dialogCorner: Dp = 20.dp,
+            padding: Dp = 16.dp,
+            subPadding: Dp = 12.dp
+        ): SaltDimens = SaltDimens(
+            item = item,
+            itemIcon = itemIcon,
+            corner = corner,
+            dialogCorner = dialogCorner,
+            padding = padding,
+            subPadding = subPadding
+        )
+    }
 }
 
+@Deprecated(
+    message = "Use SaltDimens.default()",
+    replaceWith = ReplaceWith(
+        "SaltDimens.default(item, itemIcon, corner, dialogCorner, padding, subPadding)"
+    )
+)
+@Suppress("DEPRECATION")
 fun saltDimens(
-    item: Dp = SaltDimensItem,
-    itemIcon: Dp = SaltDimensItemIcon,
+    item: Dp = SaltDimens.Item,
+    itemIcon: Dp = SaltDimens.ItemIcon,
     corner: Dp = 12.dp,
     dialogCorner: Dp = 20.dp,
     padding: Dp = 16.dp,
     subPadding: Dp = 12.dp
-): SaltDimens = SaltDimens(
+): SaltDimens = SaltDimens.default(
     item = item,
     itemIcon = itemIcon,
     corner = corner,
@@ -122,7 +209,3 @@ fun saltDimens(
     padding = padding,
     subPadding = subPadding
 )
-
-internal expect val SaltDimensItem: Dp
-
-internal expect val SaltDimensItemIcon: Dp

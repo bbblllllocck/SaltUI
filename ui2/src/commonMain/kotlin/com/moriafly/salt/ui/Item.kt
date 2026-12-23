@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2023 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,6 +23,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.moriafly.salt.ui.generated.resources.Res
+import com.moriafly.salt.ui.generated.resources.ic_closed_eye
+import com.moriafly.salt.ui.generated.resources.ic_error
+import com.moriafly.salt.ui.generated.resources.ic_eye
+import com.moriafly.salt.ui.generated.resources.ic_warning
 import com.moriafly.salt.ui.icons.Check
 import com.moriafly.salt.ui.icons.SaltIcons
 import com.moriafly.salt.ui.icons.Success
@@ -67,11 +73,6 @@ import com.moriafly.salt.ui.icons.Uncheck
 import com.moriafly.salt.ui.popup.PopupMenu
 import com.moriafly.salt.ui.popup.PopupState
 import org.jetbrains.compose.resources.painterResource
-import saltui.ui2.generated.resources.Res
-import saltui.ui2.generated.resources.ic_closed_eye
-import saltui.ui2.generated.resources.ic_error
-import saltui.ui2.generated.resources.ic_eye
-import saltui.ui2.generated.resources.ic_warning
 
 /**
  * Draw an arrow icon in [Item].
@@ -167,22 +168,30 @@ enum class ItemArrowType {
 }
 
 /**
- * Build item for the content interface.
+ * Builds a list item for content interfaces.
  *
- * @param onClick will be called when user clicks on the element.
- * @param text main text.
+ * This composable provides a standard list item layout including main text, optional sub text,
+ * icon, tag, and an arrow indicator.
+ *
+ * @param onClick Callback invoked when the user clicks on the item.
+ * @param text The main text content.
  * @param modifier [Modifier] to apply to this layout node.
- * @param enabled enabled.
- * @param iconPainter icon.
- * @param iconPaddingValues iconPaddingValues.
- * @param iconColor color of [iconPainter], if this value is null, will use the paint original
- *   color.
- * @param textColor color of [text] text, you can set highlight to replace ItemTextButton.
- * @param sub sub text.
- * @param subColor color of [sub] text.
- * @param subContent Allow customizing the region of existing sub text.
- * @param arrowType type of arrow.
+ * @param enabled Controls the enabled state of the item. When `false`, this component will not
+ * respond to user input.
+ * @param iconPainter Optional icon painter displayed at the start of the item.
+ * @param iconPaddingValues Padding values applied around the icon.
+ * @param iconColor Tint color for the icon. If `null`, the original color of the [iconPainter] is
+ * used.
+ * @param textColor Color of the main [text].
+ * @param sub Optional sub text displayed below the main text.
+ * @param subColor Color of the [sub] text.
+ * @param subContent Optional composable content to replace or complement the [sub] text area.
+ * @param tag Optional tag text displayed at the end of the item, typically used for status or
+ * metadata.
+ * @param arrowType Type of arrow indicator displayed at the end of the item. Defaults to
+ * [ItemArrowType.Arrow].
  */
+@OptIn(UnstableSaltUiApi::class)
 @Composable
 fun Item(
     onClick: () -> Unit,
@@ -196,32 +205,75 @@ fun Item(
     sub: String? = null,
     subColor: Color = SaltTheme.colors.subText,
     subContent: (@Composable () -> Unit)? = null,
+    tag: String? = null,
     arrowType: ItemArrowType = ItemArrowType.Arrow
 ) {
-    ItemImpl(
-        onClick = onClick,
-        text = text,
-        modifier = modifier,
-        enabled = enabled,
-        iconPainter = iconPainter,
-        iconPaddingValues = iconPaddingValues,
-        iconColor = iconColor,
-        textColor = textColor,
-        arrowType = arrowType
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(SaltTheme.dimens.item)
+            .enabledAlpha(enabled)
+            .clickable(enabled = enabled) {
+                onClick()
+            }
+            .innerPadding(vertical = false),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        sub?.let {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = sub,
-                color = subColor,
-                style = SaltTheme.textStyles.sub
+        iconPainter?.let {
+            Image(
+                modifier = Modifier
+                    .size(SaltTheme.dimens.itemIcon)
+                    .padding(iconPaddingValues),
+                painter = iconPainter,
+                contentDescription = null,
+                colorFilter = iconColor?.let { ColorFilter.tint(iconColor) }
             )
+            Spacer(modifier = Modifier.width(SaltTheme.dimens.subPadding))
         }
-
-        subContent?.let {
-            Spacer(modifier = Modifier.height(2.dp))
-            subContent()
-        }
+        JustifiedRow(
+            startContent = {
+                Column {
+                    Text(
+                        text = text,
+                        color = textColor
+                    )
+                    sub?.let {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = sub,
+                            color = subColor,
+                            style = SaltTheme.textStyles.sub
+                        )
+                    }
+                    subContent?.let {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        subContent()
+                    }
+                }
+            },
+            endContent = {
+                tag?.let {
+                    Text(
+                        text = tag,
+                        color = SaltTheme.colors.subText,
+                        style = SaltTheme.textStyles.sub
+                    )
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .innerPadding(horizontal = false),
+            verticalAlignment = Alignment.CenterVertically,
+            spaceBetween = if (tag != null) {
+                SaltTheme.dimens.subPadding
+            } else {
+                0.dp
+            }
+        )
+        ItemArrow(
+            arrowType = arrowType
+        )
     }
 }
 
@@ -324,6 +376,7 @@ expect fun ItemPopupArrow()
  *   color.
  * @param content composable content.
  */
+@Deprecated("Use ItemDropdown")
 @UnstableSaltUiApi
 @Composable
 fun ItemSelect(
@@ -337,6 +390,7 @@ fun ItemSelect(
     iconColor: Color? = SaltTheme.colors.text,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    @Suppress("DEPRECATION")
     ItemPopup(
         state = state,
         text = text,
@@ -355,6 +409,7 @@ fun ItemSelect(
  *
  * @param state the state of popup.
  */
+@Deprecated("Use ItemDropdown")
 @UnstableSaltUiApi
 @Composable
 fun ItemPopup(
@@ -368,61 +423,18 @@ fun ItemPopup(
     iconColor: Color? = SaltTheme.colors.text,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Box(
-        modifier = modifier
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(SaltTheme.dimens.item)
-                .enabledAlpha(enabled)
-                .clickable(enabled = enabled) {
-                    state.expend()
-                }
-                .innerPadding(vertical = false),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            iconPainter?.let {
-                Image(
-                    modifier = Modifier
-                        .size(SaltTheme.dimens.itemIcon)
-                        .padding(iconPaddingValues),
-                    painter = iconPainter,
-                    contentDescription = null,
-                    colorFilter = iconColor?.let { ColorFilter.tint(iconColor) }
-                )
-                Spacer(modifier = Modifier.width(SaltTheme.dimens.subPadding))
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .innerPadding(horizontal = false)
-            ) {
-                Text(
-                    text = text
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = sub,
-                    color = SaltTheme.colors.subText,
-                    style = SaltTheme.textStyles.sub
-                )
-            }
-            Spacer(modifier = Modifier.width(SaltTheme.dimens.subPadding))
-
-            ItemPopupArrow()
-        }
-
-        PopupMenu(
-            expanded = state.expend,
-            onDismissRequest = {
-                state.dismiss()
-            }
-        ) {
-            content()
-        }
-    }
+    ItemDropdown(
+        text,
+        value = sub,
+        modifier = modifier,
+        state = state,
+        enabled = enabled,
+        iconPainter = iconPainter,
+        iconPaddingValues = iconPaddingValues,
+        iconColor = iconColor,
+        sub = null,
+        content = content
+    )
 }
 
 /**
@@ -649,7 +661,7 @@ fun ItemSlider(
     modifier: Modifier = Modifier,
     iconPainter: Painter? = null,
     iconPaddingValues: PaddingValues = PaddingValues(0.dp),
-    iconColor: Color? = null,
+    iconColor: Color? = SaltTheme.colors.text,
     sub: String? = null,
     enabled: Boolean = true,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
@@ -763,8 +775,7 @@ fun ItemButton(
                 SaltTheme.colors.highlight
             } else {
                 SaltTheme.colors.subText
-            },
-            fontWeight = FontWeight.Bold
+            }
         )
     }
 }
@@ -821,14 +832,36 @@ fun ItemDivider(
     )
 }
 
-@UnstableSaltUiApi
+/**
+ * Enum representing the type of information message to display.
+ *
+ * Determines visual styling and iconography for [ItemInfo] composable.
+ */
 enum class ItemInfoType {
+    /**
+     * Indicates a successful operation or positive status.
+     */
     Success,
+
+    /**
+     * Indicates a potential issue that requires attention.
+     */
     Warning,
+
+    /**
+     * Indicates an error state or critical problem.
+     */
     Error
 }
 
-@UnstableSaltUiApi
+/**
+ * Composable that displays a styled information message with contextual iconography.
+ *
+ * @param text The message content to display.
+ * @param infoType The semantic type of information ([ItemInfoType.Success], [ItemInfoType.Warning],
+ * or [ItemInfoType.Error]).
+ * @param modifier Optional [Modifier] for styling or layout adjustments.
+ */
 @Composable
 fun ItemInfo(
     text: String,
@@ -872,21 +905,9 @@ fun ItemInfo(
             contentDescription = null,
             colorFilter = ColorFilter.tint(
                 when (infoType) {
-                    ItemInfoType.Success -> if (SaltTheme.configs.isDarkTheme) {
-                        SaltPalette.SuccessDarkIcon
-                    } else {
-                        SaltPalette.SuccessLightIcon
-                    }
-                    ItemInfoType.Warning -> if (SaltTheme.configs.isDarkTheme) {
-                        SaltPalette.WarningDarkIcon
-                    } else {
-                        SaltPalette.WarningLightIcon
-                    }
-                    ItemInfoType.Error -> if (SaltTheme.configs.isDarkTheme) {
-                        SaltPalette.ErrorDarkIcon
-                    } else {
-                        SaltPalette.ErrorLightIcon
-                    }
+                    ItemInfoType.Success -> SaltTheme.colors.success
+                    ItemInfoType.Warning -> SaltTheme.colors.warning
+                    ItemInfoType.Error -> SaltTheme.colors.error
                 }
             )
         )
@@ -897,5 +918,28 @@ fun ItemInfo(
                 .innerPadding(horizontal = false),
             color = SaltTheme.colors.text
         )
+    }
+}
+
+/**
+ * Build a container for [LabelValue] items in the content interface.
+ *
+ * Provides internal padding and vertical spacing for stacking multiple [LabelValue] rows.
+ *
+ * @param modifier [Modifier] to apply to this layout node.
+ * @param content Composable content, typically multiple [LabelValue] items.
+ */
+@UnstableSaltUiApi
+@Composable
+fun ItemLabelValueContainer(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .innerPadding(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        content()
     }
 }

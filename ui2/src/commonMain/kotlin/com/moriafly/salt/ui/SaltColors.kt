@@ -1,5 +1,5 @@
 /*
- * Salt UI
+ * SaltUI
  * Copyright (C) 2023 Moriafly
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import com.moriafly.salt.core.os.OS
 
 /**
  * Represents a dynamic color scheme that includes both light and dark mode colors.
@@ -43,10 +44,14 @@ data class SaltDynamicColors(
     val dark: SaltColors
 ) {
     companion object {
-        fun default(): SaltDynamicColors = SaltDynamicColors(
-            light = lightSaltColors(),
-            dark = darkSaltColors()
-        )
+        fun default(
+            light: SaltColors = SaltColors.defaultLight(),
+            dark: SaltColors = SaltColors.defaultDark()
+        ): SaltDynamicColors =
+            SaltDynamicColors(
+                light = light,
+                dark = dark
+            )
     }
 }
 
@@ -56,11 +61,14 @@ data class SaltDynamicColors(
  * @param highlight highlight color.
  * @param text main text color.
  * @param subText sub text color.
- * @param background main background color.
- * @param subBackground sub background color.
- * @param popup background color for UI elements like [com.moriafly.salt.ui.popup.PopupMenu].
+ * @param background Base surface of a window or page.
+ * @param subBackground Surface for cards and sections within the page.
+ * @param popup Elevated surface for menus and dialogs above the page.
  * @param stroke stroke color.
  * @param onHighlight Text or icon color for elements that are above or behind the highlight.
+ * @param success success color.
+ * @param warning warning color.
+ * @param error error color.
  */
 @Stable
 class SaltColors(
@@ -71,7 +79,10 @@ class SaltColors(
     subBackground: Color,
     popup: Color,
     stroke: Color,
-    onHighlight: Color
+    onHighlight: Color,
+    success: Color,
+    warning: Color,
+    error: Color
 ) {
     val highlight by mutableStateOf(highlight, structuralEqualityPolicy())
     val text by mutableStateOf(text, structuralEqualityPolicy())
@@ -81,6 +92,9 @@ class SaltColors(
     val popup by mutableStateOf(popup, structuralEqualityPolicy())
     val stroke by mutableStateOf(stroke, structuralEqualityPolicy())
     val onHighlight by mutableStateOf(onHighlight, structuralEqualityPolicy())
+    val success by mutableStateOf(success, structuralEqualityPolicy())
+    val warning by mutableStateOf(warning, structuralEqualityPolicy())
+    val error by mutableStateOf(error, structuralEqualityPolicy())
 
     fun copy(
         highlight: Color = this.highlight,
@@ -90,7 +104,10 @@ class SaltColors(
         subBackground: Color = this.subBackground,
         popup: Color = this.popup,
         stroke: Color = this.stroke,
-        onHighlight: Color = this.onHighlight
+        onHighlight: Color = this.onHighlight,
+        success: Color = this.success,
+        warning: Color = this.warning,
+        error: Color = this.error
     ): SaltColors = SaltColors(
         highlight = highlight,
         text = text,
@@ -99,19 +116,108 @@ class SaltColors(
         subBackground = subBackground,
         popup = popup,
         stroke = stroke,
-        onHighlight = onHighlight
+        onHighlight = onHighlight,
+        success = success,
+        warning = warning,
+        error = error
     )
+
+    companion object {
+        internal val LightBackground = when (OS.current) {
+            is OS.IOS -> Color(0xFFF2F2F7)
+            else -> Color(0xFFF3F3F3)
+        }
+
+        private val LightSubBackground = when (OS.current) {
+            is OS.IOS -> Color(0xFFFFFFFF)
+            else -> Color(0x80FFFFFF)
+        }
+
+        internal val DarkBackground = when (OS.current) {
+            is OS.Android, is OS.IOS -> Color(0xFF000000)
+            else -> Color(0xFF202020)
+        }
+
+        private val DarkSubBackground = when (OS.current) {
+            is OS.Android -> Color(0x18FFFFFF)
+            is OS.IOS -> Color(0xFF1C1C1E)
+            else -> Color(0x08FFFFFF)
+        }
+
+        fun defaultLight(
+            highlight: Color = Color(0xFF0470E6),
+            text: Color = Color(0xFF1E1715),
+            subText: Color = Color(0xFF8C8C8C),
+            background: Color = LightBackground,
+            subBackground: Color = LightSubBackground,
+            popup: Color = Color.White,
+            stroke: Color = subText.copy(alpha = 0.15f),
+            onHighlight: Color = Color.White,
+            success: Color = SaltPalette.SuccessLightIcon,
+            warning: Color = SaltPalette.WarningLightIcon,
+            error: Color = SaltPalette.ErrorLightIcon
+        ): SaltColors = SaltColors(
+            highlight = highlight,
+            text = text,
+            subText = subText,
+            background = background,
+            subBackground = subBackground,
+            popup = popup,
+            stroke = stroke,
+            onHighlight = onHighlight,
+            success = success,
+            warning = warning,
+            error = error
+        )
+
+        fun defaultDark(
+            highlight: Color = Color(0xFF0088FF),
+            text: Color = Color(0xFFEBEEF1),
+            subText: Color = Color(0xBFE1E6EB),
+            background: Color = DarkBackground,
+            subBackground: Color = DarkSubBackground,
+            popup: Color = Color(0xFF303030),
+            stroke: Color = subText.copy(alpha = 0.1f),
+            onHighlight: Color = Color.White,
+            success: Color = SaltPalette.SuccessDarkIcon,
+            warning: Color = SaltPalette.WarningDarkIcon,
+            error: Color = SaltPalette.ErrorDarkIcon
+        ): SaltColors = SaltColors(
+            highlight = highlight,
+            text = text,
+            subText = subText,
+            background = background,
+            subBackground = subBackground,
+            popup = popup,
+            stroke = stroke,
+            onHighlight = onHighlight,
+            success = success,
+            warning = warning,
+            error = error
+        )
+    }
 }
 
+@Deprecated(
+    message = "Use SaltColors.defaultLight() instead",
+    replaceWith = ReplaceWith(
+        expression = "SaltColors.defaultLight()",
+        imports = arrayOf("com.moriafly.salt.ui.SaltColors")
+    ),
+    level = DeprecationLevel.WARNING
+)
 fun lightSaltColors(
     highlight: Color = Color(0xFF0470E6),
     text: Color = Color(0xFF1E1715),
     subText: Color = Color(0xFF8C8C8C),
-    background: Color = Color(0xFFF7F9FA),
-    subBackground: Color = Color(0xFFFFFFFF),
+    background: Color = Color(0xFFF3F3F3),
+    subBackground: Color = Color(0x80FFFFFF),
     popup: Color = subBackground.compositeOver(background),
     stroke: Color = subText.copy(alpha = 0.15f),
-    onHighlight: Color = Color.White
+    onHighlight: Color = Color.White,
+    success: Color = SaltPalette.SuccessLightIcon,
+    warning: Color = SaltPalette.WarningLightIcon,
+    error: Color = SaltPalette.ErrorLightIcon
 ): SaltColors = SaltColors(
     highlight = highlight,
     text = text,
@@ -120,18 +226,32 @@ fun lightSaltColors(
     subBackground = subBackground,
     popup = popup,
     stroke = stroke,
-    onHighlight = onHighlight
+    onHighlight = onHighlight,
+    success = success,
+    warning = warning,
+    error = error
 )
 
+@Deprecated(
+    message = "Use SaltColors.defaultDark() instead",
+    replaceWith = ReplaceWith(
+        expression = "SaltColors.defaultDark()",
+        imports = arrayOf("com.moriafly.salt.ui.SaltColors")
+    ),
+    level = DeprecationLevel.WARNING
+)
 fun darkSaltColors(
-    highlight: Color = Color(0xFF1478C8),
+    highlight: Color = Color(0xFF0088FF),
     text: Color = Color(0xFFEBEEF1),
     subText: Color = Color(0xBFE1E6EB),
-    background: Color = Color(0xFF0C0C0C),
-    subBackground: Color = Color(0xFF191919),
+    background: Color = Color(0xFF202020),
+    subBackground: Color = Color(0x08FFFFFF),
     popup: Color = subBackground.compositeOver(background),
     stroke: Color = subText.copy(alpha = 0.1f),
-    onHighlight: Color = Color.White
+    onHighlight: Color = Color.White,
+    success: Color = SaltPalette.SuccessDarkIcon,
+    warning: Color = SaltPalette.WarningDarkIcon,
+    error: Color = SaltPalette.ErrorDarkIcon
 ): SaltColors = SaltColors(
     highlight = highlight,
     text = text,
@@ -140,5 +260,8 @@ fun darkSaltColors(
     subBackground = subBackground,
     popup = popup,
     stroke = stroke,
-    onHighlight = onHighlight
+    onHighlight = onHighlight,
+    success = success,
+    warning = warning,
+    error = error
 )
