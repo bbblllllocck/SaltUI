@@ -1,5 +1,4 @@
 rootProject.name = "SaltUI"
-enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     repositories {
@@ -24,11 +23,9 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SaltUI"
-include(":shared")
-include(":androidApp")
-include(":desktopApp")
-include(":core")
-include(":salt-adaptive-window")
-include(":ui2")
-include(":ui-navigation")
+// A composite only needs the toolkit, not the sample apps or their platform targets.
+if (gradle.parent == null) {
+    enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+    include(":shared", ":androidApp", ":desktopApp", ":ui-navigation")
+}
+include(":core", ":salt-adaptive-window", ":ui2")

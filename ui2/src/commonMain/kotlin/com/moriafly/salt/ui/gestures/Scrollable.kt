@@ -26,6 +26,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.GestureState
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -46,9 +47,11 @@ import androidx.compose.foundation.gestures.ScrollableNestedScrollConnection
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.platformScrollConfig
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.traverseParentDraggableGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.relocation.BringIntoViewResponderNode
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.focus.FocusTargetModifierNode
 import androidx.compose.ui.focus.Focusability
@@ -68,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource.Companion.UserI
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.node.currentValueOf
@@ -77,6 +81,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastFirstOrNull
 import com.moriafly.salt.ui.SaltUiFlags
@@ -89,6 +94,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.absoluteValue
+
+/**
+ * Maximum speed in dp/s at which a touch can both stop a vertical Cupertino fling
+ * and press the item under the finger. By default (null), the touch only stops the fling.
+ * A returning edge remains interactive. Fling behaviors without velocity updates always brake.
+ */
+val LocalFlingPressThresholdDpPerSecond = staticCompositionLocalOf<Float?> { null }
 
 @OptIn(ExperimentalFoundationApi::class)
 internal class ScrollableNode(
@@ -142,6 +154,24 @@ internal class ScrollableNode(
         )
 
     private var scrollInterruption: ScrollInterruption? = null
+    private val touchDrag = VerticalTouchDrag(::hasWaitingHorizontalParent, ::onDragEvent)
+
+    private fun hasWaitingHorizontalParent(): Boolean {
+        var waiting = false
+        traverseParentDraggableGestures { parent ->
+            waiting =
+                parent.orientation == Horizontal && parent.gestureState == GestureState.Waiting
+            !waiting
+        }
+        return waiting
+    }
+
+    override val gestureState: GestureState
+        get() = when {
+            touchDrag.dragging -> GestureState.Recognized
+            touchDrag.hasTouches -> GestureState.Waiting
+            else -> super.gestureState
+        }
 
     init {
         // Must be called here because in AbstractScrollableNode.init nestedScrollConnection hasn't
@@ -253,6 +283,7 @@ internal class ScrollableNode(
                 nestedScrollDispatcher = nestedScrollDispatcher,
             )
         if (!enabled || resetPointerInputHandling) {
+            touchDrag.cancel()
             finishScrollInterruption()
         }
         contentInViewNode.update(orientation, reverseDirection, bringIntoViewSpec)
@@ -267,7 +298,14 @@ internal class ScrollableNode(
         )
     }
 
+    override fun onDetach() {
+        touchDrag.cancel()
+        scrollInterruption = null
+        super.onDetach()
+    }
+
     override fun onCancelPointerInput() {
+        touchDrag.cancel()
         finishScrollInterruption()
         super.onCancelPointerInput()
     }
@@ -330,6 +368,30 @@ internal class ScrollableNode(
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
+        if (enabled && scrollLogic.isVertical() &&
+            pointerEvent.changes.fastAny { it.type == PointerType.Touch }
+        ) {
+            when (pass) {
+                PointerEventPass.Initial -> {
+                    // Track the finger before consuming a brake, so it can keep scrolling.
+                    val firstTouch = !touchDrag.hasTouches
+                    touchDrag.onInitial(pointerEvent)
+                    if (firstTouch) startScrollInterruption(pointerEvent)
+                }
+                PointerEventPass.Main -> {
+                    initializePointerInputGestureCoordination()
+                    touchDrag.onMain(pointerEvent, currentValueOf(LocalViewConfiguration))
+                    // The drag owns the eventual release. Do not start a second, zero-speed fling.
+                    if (touchDrag.dragging) scrollInterruption = null
+                }
+                PointerEventPass.Final -> {
+                    touchDrag.onFinal(pointerEvent)
+                    if (!touchDrag.hasTouches) finishScrollInterruption()
+                }
+            }
+            return
+        }
+
         if (enabled && pass == PointerEventPass.Initial) {
             handleScrollInterruption(pointerEvent)
         }
@@ -387,7 +449,17 @@ internal class ScrollableNode(
             return
         }
 
-        if (!scrollLogic.shouldScrollImmediately()) return
+        if (down.isConsumed || !scrollLogic.shouldScrollImmediately()) return
+
+        // Decide before interrupting the animation. A returning edge can still be clicked.
+        if (down.type == PointerType.Touch && scrollLogic.isVertical() &&
+            scrollLogic.shouldBlockPress(
+                currentValueOf(LocalFlingPressThresholdDpPerSecond),
+                requireDensity()
+            )
+        ) {
+            down.consume()
+        }
 
         val interruptionJob =
             nestedScrollDispatcher.coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -474,6 +546,17 @@ internal class ScrollingLogic(
     override var isFlinging = false
         private set
 
+    // Velocity belongs to this scroll session, even when lists share a FlingBehavior.
+    private var flingVelocity: Float? = null
+
+    fun shouldBlockPress(thresholdDpPerSecond: Float?, density: Density): Boolean {
+        if (!scrollableState.isScrollInProgress) return false
+        val threshold = thresholdDpPerSecond ?: return true
+        if (!threshold.isFinite() || threshold <= 0f) return true
+        val velocity = flingVelocity ?: return true
+        return abs(velocity) > with(density) { threshold.dp.toPx() }
+    }
+
     fun Float.toOffset(): Offset =
         when {
             this == 0f -> Offset.Zero
@@ -495,13 +578,12 @@ internal class ScrollingLogic(
      *   mostly vertical, and we are in a vertical scrollable, this will return the y component.
      *   Otherwise, this will return 0. The larger component determines the dominant axis.
      */
-    fun Offset.toSingleAxisDeltaFromAngle(): Float {
-        return if (y.absoluteValue >= x.absoluteValue) {
+    fun Offset.toSingleAxisDeltaFromAngle(): Float =
+        if (y.absoluteValue >= x.absoluteValue) {
             if (orientation == Vertical) this.y else 0f
         } else {
             if (orientation == Horizontal) this.x else 0f
         }
-    }
 
     fun Float.toVelocity(): Velocity =
         when {
@@ -629,7 +711,11 @@ internal class ScrollingLogic(
             scroll(scrollPriority = MutatePriority.Default) {
                 val nestedScrollScope = this
                 val reverseScope =
-                    object : ScrollScope {
+                    object : FlingScrollScope {
+                        override fun updateVelocity(velocity: Float) {
+                            flingVelocity = velocity
+                        }
+
                         override fun scrollBy(pixels: Float): Float {
                             // Fling has hit the bounds or node left composition,
                             // cancel it to allow continuation. This will conclude this node's
@@ -666,6 +752,7 @@ internal class ScrollingLogic(
                 }
             }
         } finally {
+            flingVelocity = null
             isFlinging = false
         }
 
@@ -728,6 +815,10 @@ private val NoOpScrollScope: ScrollScope =
     object : ScrollScope {
         override fun scrollBy(pixels: Float): Float = pixels
     }
+
+internal interface FlingScrollScope : ScrollScope {
+    fun updateVelocity(velocity: Float)
+}
 
 /** Compatibility interface for default fling behaviors that depends on [Density]. */
 internal interface ScrollableDefaultFlingBehavior : FlingBehavior {

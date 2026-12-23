@@ -1,3 +1,22 @@
+> **Canned Emotions · SaltUI Fork**
+>
+> 这个分支基于 [Moriafly/SaltUI 3.1.0](https://github.com/Moriafly/SaltUI/tree/3.1.0)，用于「听点什么」（Canned Emotions）的界面。它为纵向列表增加了多指接续滚动和按住回弹的交互。下方保留上游文档，Maven Central 链接指向上游版本。
+>
+> 默认情况下，在惯性滚动期间按下只会停止滚动，列表项不会响应这次点击或长按。仅有边缘回弹时仍可操作列表项。需要在低速时允许点按，可以在页面或单个列表外提供一个正数，单位为 dp/s。该设置只影响使用 Cupertino 惯性滚动的纵向触摸，不改变减速曲线。
+
+```kotlin
+import androidx.compose.runtime.CompositionLocalProvider
+import com.moriafly.salt.ui.gestures.LocalFlingPressThresholdDpPerSecond
+import com.moriafly.salt.ui.lazy.LazyColumn
+
+// 在 @Composable 中使用。速度降到 16 dp/s 及以下时，按下可同时刹停并操作列表项。
+CompositionLocalProvider(LocalFlingPressThresholdDpPerSecond provides 16f) {
+    LazyColumn { /* 列表内容 */ }
+}
+```
+
+---
+
 <div align="center">
 
 <img src="img/saltui-logo.svg" width="72" height="81" alt="SaltUI logo" />

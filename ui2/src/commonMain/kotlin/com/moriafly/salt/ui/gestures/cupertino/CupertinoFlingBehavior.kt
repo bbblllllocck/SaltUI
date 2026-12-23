@@ -21,6 +21,7 @@ import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.ui.MotionDurationScale
+import com.moriafly.salt.ui.gestures.FlingScrollScope
 import com.moriafly.salt.ui.gestures.ScrollableDefaultFlingBehavior
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -42,6 +43,7 @@ internal class CupertinoFlingBehavior(
         }
 
         // come up with the better threshold, but we need it since spline curve gives us NaNs
+        val flingScope = this as? FlingScrollScope
         return withContext(motionDurationScale) {
             if (abs(initialVelocity) > 1f) {
                 var velocityLeft = initialVelocity
@@ -58,6 +60,7 @@ internal class CupertinoFlingBehavior(
                     }
                     lastValue = value
                     velocityLeft = this.velocity
+                    flingScope?.updateVelocity(velocityLeft)
                     // avoid rounding errors and stop if anything is unconsumed
                     if (abs(delta - consumed) > 0.5f) this.cancelAnimation()
                 }

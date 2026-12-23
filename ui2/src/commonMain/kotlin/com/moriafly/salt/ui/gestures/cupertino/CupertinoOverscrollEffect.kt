@@ -215,11 +215,7 @@ internal class CupertinoOverscrollEffect(
         get() = overscrollOffsetState.value.rubberBanded().round()
 
     override val isInProgress: Boolean
-        // TODO Better way to check
-        get() = false
-//            // If visible overscroll offset has at least one pixel
-//            // this effect is considered to be in progress
-//            visibleOverscrollOffset.toOffset().getDistance() > 0.5f
+        get() = visibleOverscrollOffset != IntOffset.Zero
 
     private val overscrollNode = CupertinoOverscrollNode(
         offset = { visibleOverscrollOffset },
@@ -234,7 +230,9 @@ internal class CupertinoOverscrollEffect(
     private fun onDraw() {
         // Fix an issue where scrolling was cancelled but the overscroll effect was not completed
         // Reset the overscroll effect when no ongoing animation or interaction is applied
-        if (!drawCallScheduledByOffsetChange && isInProgress && overscrollNode.pointersDown == 0) {
+        if (!drawCallScheduledByOffsetChange && isInProgress &&
+            springAnimationScope == null && overscrollNode.pointersDown == 0
+        ) {
             overscrollOffsetState.value = Offset.Zero
         }
 
@@ -583,7 +581,8 @@ internal class CupertinoOverscrollEffect(
 
     private fun easeOutReturnDurationMillis(overscrollDp: Float): Int {
         val fraction = (overscrollDp / EASE_OUT_RETURN_FULL_DURATION_DP).coerceIn(0f, 1f)
-        val durationRange = EASE_OUT_RETURN_MAX_DURATION_MILLIS - EASE_OUT_RETURN_MIN_DURATION_MILLIS
+        val durationRange =
+            EASE_OUT_RETURN_MAX_DURATION_MILLIS - EASE_OUT_RETURN_MIN_DURATION_MILLIS
         return (EASE_OUT_RETURN_MIN_DURATION_MILLIS + fraction * durationRange).toInt()
     }
 

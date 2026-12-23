@@ -34,7 +34,9 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireLayoutDirection
 import androidx.compose.ui.platform.InspectorInfo
@@ -122,6 +124,7 @@ fun Modifier.scrollableArea(
             overscrollEffect = null,
         )
     )
+    .then(OverscrollLayer)
 
 /**
  * Configure a component to act as a scrollable area. A scrollable area clips its content to its
@@ -208,6 +211,7 @@ fun Modifier.scrollableArea(
             overscrollEffect = overscrollEffect,
         )
     )
+    .then(OverscrollLayer)
 
 /**
  * Applies clipping and wraps [androidx.compose.foundation.gestures.scrollable] and automatically
@@ -310,10 +314,12 @@ private class ScrollableAreaNode(
     private var userProvidedOverscrollEffect: OverscrollEffect?,
 ) : DelegatingNode(),
     CompositionLocalConsumerModifierNode,
-    ObserverModifierNode {
+    ObserverModifierNode,
+    TraversableNode {
+    override val traverseKey: Any get() = OverscrollLayer
     override val shouldAutoInvalidate = false
     private var scrollableNode: ScrollableNode? = null
-    private var overscrollNode: DelegatableNode? = null
+    var layer: OverscrollLayerNode? = null
     private var localOverscrollFactory: OverscrollFactory? = null
     private var localOverscrollFactoryCreatedOverscrollEffect: OverscrollEffect? = null
     private var shouldReverseDirection = false
@@ -327,7 +333,7 @@ private class ScrollableAreaNode(
 
     override fun onAttach() {
         shouldReverseDirection = shouldReverseDirection()
-        attachOverscrollNodeIfNeeded()
+        updateOverscrollEffect()
         if (scrollableNode == null) {
             scrollableNode =
                 delegate(
@@ -343,10 +349,6 @@ private class ScrollableAreaNode(
                     )
                 )
         }
-    }
-
-    override fun onDetach() {
-        overscrollNode?.let { undelegate(it) }
     }
 
     override fun onLayoutDirectionChange() {
@@ -380,26 +382,11 @@ private class ScrollableAreaNode(
     ) {
         this.state = state
         this.orientation = orientation
-        var useLocalOverscrollFactoryChanged = false
-        if (this.useLocalOverscrollFactory != useLocalOverscrollFactory) {
-            useLocalOverscrollFactoryChanged = true
-            this.useLocalOverscrollFactory = useLocalOverscrollFactory
-        }
-        var overscrollEffectChanged = false
-        if (this.userProvidedOverscrollEffect != overscrollEffect) {
-            overscrollEffectChanged = true
-            this.userProvidedOverscrollEffect = overscrollEffect
-        }
-        if (
-            useLocalOverscrollFactoryChanged ||
-            // If the overscroll effect changed but we are still using the local factory, this
-            // should no-op
-            overscrollEffectChanged && !useLocalOverscrollFactory
-        ) {
-            overscrollNode?.let { undelegate(it) }
-            overscrollNode = null
-            attachOverscrollNodeIfNeeded()
-        }
+        val effectChanged = this.useLocalOverscrollFactory != useLocalOverscrollFactory ||
+            (!useLocalOverscrollFactory && this.userProvidedOverscrollEffect != overscrollEffect)
+        this.useLocalOverscrollFactory = useLocalOverscrollFactory
+        this.userProvidedOverscrollEffect = overscrollEffect
+        if (effectChanged) updateOverscrollEffect()
         this.enabled = enabled
         this.reverseScrolling = reverseScrolling
         this.flingBehavior = flingBehavior
@@ -427,52 +414,64 @@ private class ScrollableAreaNode(
         return ScrollableDefaults.reverseDirection(layoutDirection, orientation, reverseScrolling)
     }
 
-    private fun attachOverscrollNodeIfNeeded() {
-        if (overscrollNode == null) {
-            // Overrides overscrollEffect if set
-            if (useLocalOverscrollFactory) {
-                observeReads {
-                    localOverscrollFactory = currentValueOf(LocalOverscrollFactory)
+    private fun updateOverscrollEffect() {
+        if (useLocalOverscrollFactory) {
+            observeReads {
+                val factory = currentValueOf(LocalOverscrollFactory)
+                if (localOverscrollFactory != factory) {
+                    localOverscrollFactory = factory
                     localOverscrollFactoryCreatedOverscrollEffect =
-                        localOverscrollFactory?.createOverscrollEffect()
-                }
-            }
-            val effect = getOverscrollEffect()
-            if (effect != null) {
-                val node = effect.node
-                if (!node.node.isAttached) {
-                    overscrollNode = delegate(node)
-                }
-            }
-        } else {
-            // If we already have a node, re-delegate to it if needed. This will no-op if we are
-            // already delegating to it.
-            overscrollNode?.let {
-                if (!it.node.isAttached) {
-                    delegate(it)
+                        factory?.createOverscrollEffect()
                 }
             }
         }
+        layer?.update(getOverscrollEffect())
     }
 
     override fun onObservedReadsChanged() {
-        val factory = currentValueOf(LocalOverscrollFactory)
-        if (factory != localOverscrollFactory) {
-            localOverscrollFactory = factory
-            localOverscrollFactoryCreatedOverscrollEffect = null
-            overscrollNode?.let { undelegate(it) }
-            overscrollNode = null
-            attachOverscrollNodeIfNeeded()
-            scrollableNode?.update(
-                state,
-                orientation,
-                getOverscrollEffect(),
-                enabled,
-                shouldReverseDirection,
-                flingBehavior,
-                interactionSource,
-                bringIntoViewSpec,
-            )
-        }
+        if (!useLocalOverscrollFactory) return
+        updateOverscrollEffect()
+        scrollableNode?.update(
+            state,
+            orientation,
+            getOverscrollEffect(),
+            enabled,
+            shouldReverseDirection,
+            flingBehavior,
+            interactionSource,
+            bringIntoViewSpec,
+        )
+    }
+}
+
+// Keep the input node on the stationary viewport. Only this inner node moves the content.
+private data object OverscrollLayer : ModifierNodeElement<OverscrollLayerNode>() {
+    override fun create() = OverscrollLayerNode()
+
+    override fun update(node: OverscrollLayerNode) = Unit
+}
+
+private class OverscrollLayerNode : DelegatingNode() {
+    private var area: ScrollableAreaNode? = null
+    private var attachedEffect: DelegatableNode? = null
+
+    override fun onAttach() {
+        val owner = findNearestAncestor(OverscrollLayer) as ScrollableAreaNode
+        area = owner
+        owner.layer = this
+        update(owner.getOverscrollEffect())
+    }
+
+    override fun onDetach() {
+        area?.layer = null
+        area = null
+        update(null)
+    }
+
+    fun update(effect: OverscrollEffect?) {
+        val next = effect?.node
+        if (attachedEffect === next) return
+        attachedEffect?.let { undelegate(it) }
+        attachedEffect = next?.takeUnless { it.node.isAttached }?.let { delegate(it) }
     }
 }

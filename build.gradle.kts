@@ -29,8 +29,9 @@ val isWindowsOrLinux = providers.systemProperty("os.name")
     }
     .get()
 
+val isStandaloneBuild = gradle.parent == null
 extra["configureAppleTargets"] =
-    !(isPublishingToMavenLocal || isPublishingSnapshot) || !isWindowsOrLinux
+    !isWindowsOrLinux || (isStandaloneBuild && !isPublishingToMavenLocal && !isPublishingSnapshot)
 extra["signPublications"] = !isPublishingSnapshot
 
 val defaultPublicationVersion = if (isPublishingToMavenLocal || isPublishingSnapshot) {
