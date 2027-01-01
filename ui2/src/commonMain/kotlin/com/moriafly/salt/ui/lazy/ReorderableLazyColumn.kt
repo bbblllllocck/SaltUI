@@ -60,9 +60,6 @@ import com.moriafly.salt.ui.UnstableSaltUiApi
 import com.moriafly.salt.ui.gestures.cupertino.rememberCupertinoOverscrollEffect
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /** Controls for one occurrence of an item in a [ReorderableLazyColumn]. */
 @UnstableSaltUiApi
@@ -330,7 +327,7 @@ private class SubmittedOrder<K : Any>(
     }
 }
 
-internal enum class ReorderFeedback { Start, Tick, End }
+internal enum class ReorderFeedback { Start, End }
 
 @Composable
 internal expect fun rememberReorderFeedback(): (ReorderFeedback) -> Unit
@@ -370,8 +367,6 @@ internal fun computeEdgeScrollStep(
     }
 }
 
-private val TickInterval = 50.milliseconds
-
 private class ReorderDragState(
     private val listState: LazyListState,
     private val feedback: (ReorderFeedback) -> Unit,
@@ -399,7 +394,6 @@ private class ReorderDragState(
             contentOffsetY != 0f
     }
     private var pin: PinnableContainer.PinnedHandle? = null
-    private var lastTick: TimeMark? = null
     private var externalScrollPxSinceFrame = 0f
     private var latchedExternalScrollDir = 0
 
@@ -531,7 +525,7 @@ private class ReorderDragState(
                         if (!finger.pressed || finger.isConsumed) {
                             if (finger.changedToUp()) {
                                 top += finger.positionChange().y
-                                reorderOnCrossing(emitHaptic = false)
+                                reorderOnCrossing()
                                 finger.consume()
                                 feedback(ReorderFeedback.End)
                             }
@@ -594,7 +588,6 @@ private class ReorderDragState(
         pin = pinnable?.pin()
         move = ReorderMove(item)
         settling = null
-        lastTick = null
         externalScrollPxSinceFrame = 0f
         latchedExternalScrollDir = 0
         return true
@@ -606,7 +599,7 @@ private class ReorderDragState(
         contentOffsetY = listCoordinates?.localPositionOf(content, Offset.Zero)?.y ?: 0f
     }
 
-    private fun reorderOnCrossing(emitHaptic: Boolean = true) {
+    private fun reorderOnCrossing() {
         val current = move ?: return
         val layout = listState.layoutInfo
         val from = current.to
@@ -624,16 +617,6 @@ private class ReorderDragState(
             // Preserve the first slot without cancelling a second finger or a fling.
             dragScroll.snapToItem(first, dragScroll.firstVisibleItemScrollOffset)
         }
-        if (emitHaptic) {
-            performTickHaptic()
-        }
-    }
-
-    private fun performTickHaptic() {
-        val previous = lastTick
-        if (previous != null && previous.elapsedNow() < TickInterval) return
-        lastTick = TimeSource.Monotonic.markNow()
-        feedback(ReorderFeedback.Tick)
     }
 
     private fun edgeScrollSpeed(density: Density): Float = with(density) {

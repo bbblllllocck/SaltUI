@@ -12,7 +12,6 @@ internal actual fun rememberReorderFeedback(): (ReorderFeedback) -> Unit {
         { feedback ->
             val type = when (feedback) {
                 ReorderFeedback.Start -> HapticFeedbackType.LongPress
-                ReorderFeedback.Tick -> HapticFeedbackType.SegmentFrequentTick
                 ReorderFeedback.End -> HapticFeedbackType.GestureEnd
             }
             haptic.performHapticFeedback(type)
