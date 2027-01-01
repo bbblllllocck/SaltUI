@@ -15,6 +15,32 @@ CompositionLocalProvider(LocalFlingPressThresholdDpPerSecond provides 16f) {
 }
 ```
 
+### 长按排序
+
+`ReorderableLazyColumn` 支持长按整行或指定把手拖动。拖动时另一根手指仍可滚动列表，带焦点的把手也可用 Alt + ↑ / ↓ 换位。每一行需要一个稳定且唯一的键，重复内容用各自的条目 ID。
+
+```kotlin
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import com.moriafly.salt.ui.UnstableSaltUiApi
+import com.moriafly.salt.ui.lazy.ReorderableLazyColumn
+
+@OptIn(UnstableSaltUiApi::class)
+@Composable
+fun SortableList() {
+    var order by remember { mutableStateOf(listOf(1, 2, 3)) }
+    ReorderableLazyColumn(
+        items = order,
+        key = { it },
+        onReorder = { order = it }
+    ) { id ->
+        BasicText("第 $id 项", modifier = dragHandle)
+    }
+}
+```
+
+拖动时只预览位置，松手换位后 `onReorder` 收到完整的新键顺序。调用方先更新列表，持久化失败时再发布回滚后的顺序。
+
 ---
 
 <div align="center">
